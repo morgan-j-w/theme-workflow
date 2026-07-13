@@ -1,11 +1,17 @@
 <!-- ============================================================
-     Swift — Bring Your Brand to Life  (Vertical Timeline variant)
-     Self-contained scroll journey with connecting lines + fork.
-     Paste into a WordPress Custom HTML block. No dependencies.
+     Swift - Bring Your Brand to Life  (Auto-play Carousel variant)
+     Self-contained, auto-advancing step carousel - no scrolling
+     required to see the content. Paste into a WordPress Custom
+     HTML block. No dependencies.
 
      Fonts (Lato/Open Sans) and colors (cyan #21cdec, magenta #ec2176)
      match swiftdigital.com.au.
+
+     Uses HTML entities (not literal UTF-8 characters) for dashes and
+     dots, so nothing mojibakes if this gets pasted somewhere that
+     doesn't declare UTF-8.
      ============================================================ -->
+<meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;600;700&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
@@ -27,6 +33,7 @@
       --tl-magenta-soft:rgba(236,33,118,.08);
       --tl-success:#21cdec;
       --tl-radius:18px;
+      --tl-autoplay-ms:4500ms;
       --tl-font: 'Open Sans', system-ui, -apple-system, "Segoe UI", sans-serif;
       --tl-font-heading: 'Lato', system-ui, -apple-system, "Segoe UI", sans-serif;
       font-family:var(--tl-font); color:var(--tl-ink); background:var(--tl-bg);
@@ -35,7 +42,7 @@
     .swift-tl *,.swift-tl *::before,.swift-tl *::after{box-sizing:inherit;}
 
     /* Intro */
-    .tl-intro{max-width:760px; margin:0 auto; padding:72px 24px 32px; text-align:center;}
+    .tl-intro{max-width:760px; margin:0 auto; padding:72px 24px 8px; text-align:center;}
     .tl-eyebrow{
       display:inline-block; font-size:12px; font-weight:600; letter-spacing:.14em;
       text-transform:uppercase; color:var(--tl-brand);
@@ -44,120 +51,189 @@
     .tl-title{font-family:var(--tl-font-heading); font-size:clamp(28px,4vw,44px); line-height:1.12; margin:16px 0 12px; letter-spacing:-.02em; font-weight:700;}
     .tl-sub{font-size:clamp(15px,1.6vw,17px); color:var(--tl-muted); margin:0 auto; max-width:620px; line-height:1.55;}
 
-    /* Timeline shell */
-    .tl-wrap{
+    /* ============ CAROUSEL ============ */
+    .tl-carousel{
       position:relative;
-      max-width:1040px;
-      margin:24px auto 0;
-      padding:40px 24px 48px;
+      max-width:900px;
+      margin:40px auto 0;
+      padding:0 24px;
+    }
+    /* The progress bar, flowchart rail, and active card all live
+       inside one shared panel, so they read as one component rather
+       than a stack of separate widgets. */
+    .tl-stage-panel{
+      background:linear-gradient(180deg,#fbfdff,#f5f9fc);
+      border:1px solid var(--tl-line);
+      border-radius:28px;
+      padding:28px;
     }
 
-    /* Central vertical rail */
-    .tl-rail{
-      position:absolute;
-      /* Height is set by JS to end exactly at the last node, rather
-         than top:0/bottom:0 spanning the wrap's full padded box. On
-         top of that, it fades out entirely as the CTA arrives — the
-         CTA has real empty space above it (it's vertically centered
-         in a tall section), so even a correctly-short rail would just
-         sit there alone once you'd scrolled past the last node and
-         into that gap. */
-      top:0; left:50%;
-      width:2px; transform:translateX(-50%);
+    /* Overview progress bar: one segment per journey slide (the CTA
+       frame is excluded, since it isn't a step in the journey),
+       filling in step by step as a readout of the autoplay timer.
+       Segments are buttons so visitors can jump straight to a step
+       instead of only reading the readout passively. */
+    .tl-prog{
+      display:flex; gap:6px;
+      margin-top:26px;
+    }
+    .tl-prog-seg{
+      flex:1; height:4px; border-radius:2px;
       background:var(--tl-line);
-      border-radius:2px;
-      opacity:1;
-      transition:opacity .6s ease;
-      z-index:0;
+      overflow:hidden; position:relative;
+      border:none; padding:0; margin:0; font:inherit;
+      appearance:none; cursor:pointer;
     }
-    .tl-rail.is-hidden{opacity:0;}
-    .tl-rail::after{
-      content:"";
-      position:absolute; left:0; top:0; width:100%;
-      height:var(--tl-fill,0%);
-      /* The gradient is painted at a fixed size (--tl-track-h, the
-         rail's full pixel height set by JS) and clipped to the top,
-         not stretched to fill's own shrinking/growing box — otherwise
-         percentage color-stops resolve against whatever height this
-         element currently has, so the cyan/pink handoff would slide
-         up and down the page as you scroll instead of staying pinned
-         to one spot (it used to visibly cut across Step 04's card).
-         --tl-pink-start/--tl-pink-end (also from JS) are the % of that
-         fixed height where the Step 04 card's actual bottom edge is. */
-      background-image:linear-gradient(180deg,var(--tl-brand) 0%,var(--tl-brand) var(--tl-pink-start,97%),var(--tl-magenta) var(--tl-pink-end,99%),var(--tl-magenta) 100%);
-      background-size:100% var(--tl-track-h,100%);
-      background-position:top;
-      background-repeat:no-repeat;
-      border-radius:2px;
-      transition:height .12s linear;
+    .tl-prog-seg:hover{background:var(--tl-line-strong);}
+    .tl-prog-seg:focus-visible{
+      outline:2px solid var(--tl-brand); outline-offset:3px;
     }
-
-    /* Step row */
-    .tl-step{
+    .tl-prog-fill{
+      position:absolute; inset:0 100% 0 0;
+      background:var(--tl-brand); border-radius:2px;
+    }
+    .tl-prog-seg[data-pink] .tl-prog-fill{background:var(--tl-magenta);}
+    .tl-prog-seg.is-complete .tl-prog-fill{right:0;}
+    .tl-prog-seg.is-active .tl-prog-fill{
+      animation:tlProgFill var(--tl-autoplay-ms) linear forwards;
+    }
+    @keyframes tlProgFill{ from{right:100%;} to{right:0;} }
+    /* Hovering/focusing the carousel pauses the JS advance timer;
+       these keep the visual countdowns (segment fill, stub growth,
+       the delayed node pop) frozen in step with it rather than
+       drifting out of sync while paused. */
+    .tl-carousel.is-paused .tl-prog-seg.is-active .tl-prog-fill,
+    .tl-carousel.is-paused .tl-slide-stub,
+    .tl-carousel.is-paused .tl-slide-icon.is-popping{
+      animation-play-state:paused;
+    }
+    /* All slides share one grid cell, so the stage's height is always
+       the tallest slide's natural height - no hardcoded panel height
+       to keep in sync with the copy, and nothing ever needs to scroll
+       to be reached. */
+    .tl-stage{
+      position:relative;
+      display:grid;
+    }
+    .tl-slide{
+      grid-area:1/1;
       position:relative;
       display:flex;
       flex-direction:column;
       align-items:center;
+      /* Centers single-card slides (which are shorter than the
+         fork slide that sets the stage's height) in the middle of
+         the stage instead of stacking them against the top. */
+      justify-content:center;
       text-align:center;
-      opacity:0; transform:translateY(28px);
-      transition:opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1);
+      opacity:0;
+      transform:translateY(16px) scale(.97);
+      transition:opacity .5s ease, transform .5s cubic-bezier(.2,.7,.2,1);
+      pointer-events:none;
     }
-    .tl-step.is-in{opacity:1; transform:none;}
+    .tl-slide.is-active{
+      opacity:1; transform:none;
+      pointer-events:auto;
+      z-index:1;
+    }
 
-    /* Node on the rail */
-    .tl-node{
-      /* Symmetric top/bottom margin centers the node in the gap
-         between this card and the one before it, rather than sitting
-         glued to the card underneath it. */
-      margin:40px 0;
-      position:relative; z-index:2;
-      width:44px; height:44px; border-radius:50%;
-      background:transparent; border:2px solid var(--tl-brand);
-      display:flex; align-items:center; justify-content:center;
-      color:var(--tl-brand);
-      transition:border-color .4s ease, color .4s ease, background .5s ease, box-shadow .4s ease, transform .5s cubic-bezier(.34,1.56,.64,1);
+    /* Short line stubs above/below the card stand in for the old
+       continuous scroll-linked rail: since the card sits between
+       them (opaque, its own background), the line reads as running
+       behind the card rather than stopping at its edge - same
+       illusion the full-page rail relied on, just compressed to one
+       slide instead of spanning the whole scroll.
+       Growth is a CSS animation (not a transition fired by
+       .is-active) so it can share the same pause-on-hover mechanism
+       as the progress bar via animation-play-state. The top stub and
+       the short in-flow connector between card and icon both snap in
+       quickly (JS measures the top stub's length so it reaches the
+       stage's top edge; the connector stays a small fixed size). The
+       trail stub below the icon crawls for nearly this slide's whole
+       dwell time and grows to a JS-measured height reaching the
+       stage's bottom edge - so together the top and trail stubs make
+       the line run the full height of the stage on every slide. */
+    .tl-slide-stub{
+      width:2px; height:0;
+      background:var(--tl-brand);
+      border-radius:2px;
     }
-    .tl-node svg{width:20px; height:20px;}
-    /* Filled the moment you scroll to a step, with a small overshoot
-       "pop" on the way in. */
-    .tl-step.is-in .tl-node{
-      background:var(--tl-brand); border-color:var(--tl-brand); color:#fff;
+    [data-success] .tl-slide-stub{background:var(--tl-magenta);}
+    /* --tl-stub-h defaults to the fixed connector size; JS overrides
+       it per-activation on the top and trail stubs to their measured
+       distance to the stage's top/bottom edge respectively. */
+    @keyframes tlStubGrow{ to{height:var(--tl-stub-h,28px);} }
+    .tl-slide-stub.is-growing-fast{
+      animation:tlStubGrow .42s cubic-bezier(.2,.7,.2,1) forwards;
+    }
+    .tl-slide-stub.is-growing-slow{
+      animation:tlStubGrow calc(var(--tl-autoplay-ms) - 500ms) linear forwards;
+    }
+    /* Both pulled out of normal flow so their length can reach the
+       stage's top/bottom edges without pushing the (vertically
+       centered) card+icon block around as they grow; top/height for
+       the trail stub are set by JS from measured positions, the top
+       stub is pinned to the stage's top edge and only its height is
+       JS-measured. */
+    .tl-slide-stub--top{
+      position:absolute; top:0; left:50%;
+      transform:translateX(-50%);
+    }
+    .tl-slide-stub--trail{
+      position:absolute; left:50%;
+      transform:translateX(-50%);
+    }
+    /* Fixed in-flow connector between card and icon - a bit taller
+       than the shared 28px fallback so the icon doesn't crowd the
+       card underneath it. */
+    .tl-slide-stub--bottom{
+      --tl-stub-h:44px;
+    }
+
+    /* Decorative step icon, replaces the old rail node - always
+       shown "filled" since only the active slide is ever visible,
+       so there's no separate hollow/unreached state to track. Sits
+       below the card now (on the line's lower stub), matching the
+       original rail's card-then-node order. */
+    .tl-slide-icon{
+      position:relative;
+      width:52px; height:52px;
+      border-radius:50%;
+      background:var(--tl-brand); color:#fff;
+      display:flex; align-items:center; justify-content:center;
       box-shadow:0 0 0 6px rgba(33,205,236,.14);
     }
-    /* The final "Launch" node is deliberately pink, not the shared
-       --tl-success cyan used for other steps' inline indicator dots. */
-    [data-success] .tl-node{
-      border-color:var(--tl-magenta); color:var(--tl-magenta);
-    }
-    .tl-step.is-success .tl-node{
-      background:var(--tl-magenta); border-color:var(--tl-magenta); color:#fff;
+    .tl-slide-icon svg{width:22px; height:22px;}
+    [data-success] .tl-slide-icon{
+      background:var(--tl-magenta);
       box-shadow:0 0 0 6px rgba(236,33,118,.15);
     }
-    /* One-shot pop, decoupled from the steady-state fill above so it
-       always plays through back to scale(1) regardless of which state
-       classes end up applied afterwards. */
-    .tl-step.is-in .tl-node{
-      animation:tlNodePop .5s cubic-bezier(.34,1.56,.64,1);
+    /* Delayed to line up with the fast top/connector stubs finishing
+       their growth, rather than popping immediately on slide entry -
+       the node "arrives" right as the connecting line reaches it.
+       Same delay as their .42s animation duration, so they always
+       land together. The trail stub (which keeps crawling toward the
+       stage's bottom edge after this) is a separate, slower readout
+       of time remaining on this slide, not something the node waits on. */
+    .tl-slide-icon.is-popping{
+      animation:tlNodePop .5s cubic-bezier(.34,1.56,.64,1) .42s;
     }
     @keyframes tlNodePop{
       0%{transform:scale(1);}
       55%{transform:scale(1.14);}
       100%{transform:scale(1);}
     }
-
-    /* One-shot expanding ring, fired the instant a node fills in. */
-    .tl-node::after{
+    .tl-slide-icon::after{
       content:"";
       position:absolute; inset:-2px; border-radius:50%;
       border:2px solid var(--tl-brand);
       opacity:0; transform:scale(1);
       pointer-events:none;
     }
-    .tl-step.is-success .tl-node::after{border-color:var(--tl-magenta);}
-    .tl-step.is-in .tl-node::after{
-      animation:tlNodeRipple .8s ease-out;
+    [data-success] .tl-slide-icon::after{border-color:var(--tl-magenta);}
+    .tl-slide-icon.is-popping::after{
+      animation:tlNodeRipple .8s ease-out .42s;
     }
-
     @keyframes tlNodeRipple{
       0%{opacity:.55; transform:scale(1);}
       100%{opacity:0; transform:scale(1.7);}
@@ -195,52 +271,43 @@
     .tl-mock-row:first-child{margin-top:0;}
     .tl-dot{width:8px; height:8px; border-radius:50%; background:var(--tl-brand); flex:0 0 auto;}
     .tl-bar{height:6px; border-radius:4px; background:#e6ebf2; flex:1; overflow:hidden;}
-    /* Width is set directly by JS on scroll, not a fixed CSS target, so
-       it tracks scroll position continuously up to 100% rather than
-       jumping to one fixed value the moment the card comes into view. */
-    .tl-bar > i{display:block; height:100%; border-radius:4px; background:linear-gradient(90deg,var(--tl-brand),var(--tl-brand-2)); width:0%; transition:width .2s linear;}
+    /* Width is driven by JS once per slide activation (a single 0%
+       to 100% fill), not tied to scroll position any more. */
+    .tl-bar > i{display:block; height:100%; border-radius:4px; background:linear-gradient(90deg,var(--tl-brand),var(--tl-brand-2)); width:0%; transition:width 1.4s cubic-bezier(.16,1,.3,1);}
     .tl-swatch{display:inline-block; width:16px; height:16px; border-radius:4px; margin-right:4px; vertical-align:middle;}
 
-    /* ============ FORK ============ */
-    .tl-fork{
-      position:relative;
-      margin:0 0 72px;
-      opacity:0; transform:translateY(28px);
-      transition:opacity .7s ease, transform .7s cubic-bezier(.2,.7,.2,1);
-    }
-    .tl-fork.is-in{opacity:1; transform:none;}
+    /* ============ FORK SLIDE ============ */
     .tl-fork-label{
       position:relative; z-index:2;
-      width:max-content; margin:0 auto 20px;
-      background:transparent; padding:6px 14px; border-radius:999px;
+      width:max-content; margin:0 auto;
+      background:var(--tl-brand); color:#fff;
+      padding:6px 14px; border-radius:999px;
       border:1px solid var(--tl-brand);
       font-size:12px; font-weight:600; letter-spacing:.12em; text-transform:uppercase;
-      color:var(--tl-brand);
-      transition:background .5s ease, color .4s ease, border-color .4s ease, box-shadow .4s ease;
-    }
-    /* Same fill-on-scroll treatment as the rail nodes. */
-    .tl-fork.is-in .tl-fork-label{
-      background:var(--tl-brand);
-      border-color:var(--tl-brand);
-      color:#fff;
       box-shadow:0 0 0 6px rgba(33,205,236,.14);
+    }
+    .tl-slide.is-active .tl-fork-label{
       animation:tlNodePop .5s cubic-bezier(.34,1.56,.64,1);
     }
-    /* SVG fork lines */
-    .tl-fork-svg{
-      display:block; width:100%; height:60px;
-      overflow:visible;
-    }
-    .tl-fork-svg path{
+    /* The diverging/converging curves - drawn in with a dash-offset
+       wipe each time the slide activates, echoing the original
+       scroll-triggered draw. */
+    .tl-fork-svg{display:block; width:100%; max-width:520px; height:56px; overflow:visible;}
+    .tl-merge-svg{display:block; width:100%; max-width:520px; height:64px; overflow:visible; margin-top:8px;}
+    .tl-fork-svg path,.tl-merge-svg path{
       fill:none; stroke:var(--tl-line-strong); stroke-width:2;
       stroke-dasharray:400; stroke-dashoffset:400;
-      transition:stroke-dashoffset 1.2s ease .1s, stroke .4s ease;
     }
-    .tl-fork.is-in .tl-fork-svg path{stroke-dashoffset:0; stroke:var(--tl-brand);}
-
+    .tl-slide.is-active .tl-fork-svg path,
+    .tl-slide.is-active .tl-merge-svg path{
+      stroke:var(--tl-brand);
+      animation:tlForkDraw 1s ease .1s forwards;
+    }
+    .tl-slide.is-active .tl-merge-svg path{animation-delay:.5s;}
+    @keyframes tlForkDraw{ to{stroke-dashoffset:0;} }
     .tl-paths{
       display:grid; grid-template-columns:1fr 1fr; gap:24px;
-      margin-top:8px;
+      width:100%;
     }
     .tl-path{
       background:var(--tl-card);
@@ -249,11 +316,8 @@
       padding:22px;
       box-shadow:var(--tl-shadow);
       position:relative;
-      transform:translateY(16px); opacity:0;
-      transition:opacity .6s ease, transform .6s cubic-bezier(.2,.7,.2,1);
+      text-align:left;
     }
-    .tl-fork.is-in .tl-path{opacity:1; transform:none;}
-    .tl-fork.is-in .tl-path:nth-child(2){transition-delay:.15s;}
     .tl-path-tag{
       display:inline-block; font-size:11px; font-weight:700; letter-spacing:.14em;
       text-transform:uppercase; padding:4px 10px; border-radius:999px;
@@ -271,56 +335,46 @@
     }
     .tl-path.alt li::before{background:var(--tl-magenta-soft); border-color:var(--tl-magenta);}
 
-    /* Merge line down to next step */
-    .tl-merge-svg{display:block; width:100%; height:80px; overflow:visible; margin-top:8px;}
-    .tl-merge-svg path{
-      fill:none; stroke:var(--tl-line-strong); stroke-width:2;
-      stroke-dasharray:400; stroke-dashoffset:400;
-      transition:stroke-dashoffset 1.2s ease, stroke .4s ease;
-    }
-    .tl-fork.is-in .tl-merge-svg path{stroke-dashoffset:0; stroke:var(--tl-brand);}
-
     /* CTA */
-    /* Finishing card: deliberately distinct from the plain white step
-       cards above it — a soft gradient "destination" card rather than
-       another stop on the rail. */
-    .tl-cta{
-      position:relative;
-      max-width:1040px;
-      margin:0 auto;
-      padding:64px 24px;
-      min-height:92vh;
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      opacity:0; transform:translateY(24px) scale(.98);
-      transition:opacity .8s ease, transform .8s cubic-bezier(.2,.7,.2,1);
-      overflow:hidden;
+    /* Finishing card: the carousel's last slide, deliberately distinct
+       from the plain white step cards - a soft gradient "destination"
+       card, sized to sit in the same stage as the rest instead of its
+       old full-width standalone section. */
+    .tl-cta-card{
+      position:relative; z-index:1; overflow:hidden;
+      width:100%; height:100%;
+      max-width:none;
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      text-align:center;
+      background:linear-gradient(135deg,#f4fbfd,#edf6fa);
+      border:1px solid var(--tl-line);
+      border-radius:22px;
+      padding:40px 32px;
+      box-shadow:0 20px 50px rgba(20,40,50,.06);
     }
-    .tl-cta.is-in{opacity:1; transform:none;}
 
     /* Ambient drifting gradient blobs, only for this one "arrival"
-       moment — the rest of the page stays calm and flat. */
+       moment - the rest of the page stays calm and flat. */
     .tl-cta-ambient{
       position:absolute; inset:0; overflow:hidden;
       pointer-events:none; z-index:0;
     }
     .tl-cta-blob{
       position:absolute; border-radius:50%;
-      filter:blur(70px); will-change:transform;
+      filter:blur(60px); will-change:transform;
     }
     .tl-cta-blob--1{
-      width:320px; height:320px; left:8%; top:-10%;
+      width:220px; height:220px; left:2%; top:-14%;
       background:var(--tl-brand); opacity:.16;
       animation:tlCtaBlob1 24s ease-in-out infinite;
     }
     .tl-cta-blob--2{
-      width:280px; height:280px; right:6%; top:30%;
+      width:190px; height:190px; right:0%; top:30%;
       background:var(--tl-magenta); opacity:.12;
       animation:tlCtaBlob2 28s ease-in-out infinite;
     }
     .tl-cta-blob--3{
-      width:260px; height:260px; left:32%; bottom:-14%;
+      width:180px; height:180px; left:26%; bottom:-18%;
       background:var(--tl-brand); opacity:.12;
       animation:tlCtaBlob3 32s ease-in-out infinite;
     }
@@ -337,34 +391,23 @@
       50%{transform:translate(25px,-20px) scale(1.1);}
     }
 
-    .tl-cta-card{position:relative; z-index:1; overflow:hidden;}
-    .tl-cta-card{
-      width:100%;
-      max-width:720px;
-      text-align:center;
-      background:linear-gradient(135deg,#f4fbfd,#edf6fa);
-      border:1px solid var(--tl-line);
-      border-radius:22px;
-      padding:64px 48px;
-      box-shadow:0 20px 50px rgba(20,40,50,.06);
-    }
     .tl-cta-title{
       font-family:var(--tl-font-heading); font-weight:800;
-      font-size:clamp(26px,3.4vw,34px); margin:0 0 16px; color:var(--tl-ink);
+      font-size:clamp(22px,3.4vw,27px); margin:0 0 12px; color:var(--tl-ink);
       letter-spacing:-.01em;
     }
     .tl-cta-sub{
-      margin:0 auto 28px; max-width:520px; color:var(--tl-muted);
-      font-size:15.5px; line-height:1.65;
+      margin:0 auto 22px; max-width:420px; color:var(--tl-muted);
+      font-size:14.5px; line-height:1.6;
     }
     .tl-cta-actions{display:flex; justify-content:center; gap:14px; flex-wrap:wrap;}
     .tl-cta-btn-wrap{position:relative; display:inline-flex;}
     .tl-cta-pulse{
-      position:absolute; inset:0; border-radius:12px;
+      position:absolute; inset:0; border-radius:0;
       border:2px solid var(--tl-magenta);
       opacity:0; pointer-events:none;
     }
-    .tl-cta.is-in .tl-cta-pulse{
+    .tl-slide.is-active .tl-cta-pulse{
       animation:tlCtaPulse 1s ease-out .5s;
     }
     @keyframes tlCtaPulse{
@@ -373,7 +416,7 @@
     }
     .tl-cta-btn{
       display:inline-flex; align-items:center; gap:8px;
-      padding:14px 26px; border-radius:12px;
+      padding:14px 26px; border-radius:0;
       font-family:var(--tl-font-heading); font-weight:700; font-size:15px;
       text-decoration:none;
       transition:transform .25s ease, box-shadow .25s ease, background .25s ease, border-color .25s ease;
@@ -385,162 +428,177 @@
     .tl-cta-btn--primary:hover{transform:translateY(-1px); box-shadow:0 14px 30px rgba(236,33,118,.34);}
 
     /* ============ RESPONSIVE ============ */
-    /* The step layout is already centered on the rail at every width,
-       so mobile just needs tighter spacing and the fork paths stacked. */
     @media (max-width:720px){
-      .tl-wrap{padding:32px 16px 72px;}
-      .tl-step{margin-bottom:56px;}
+      .tl-carousel{padding:0 16px;}
+      .tl-stage-panel{padding:20px;}
       .tl-card{padding:20px 18px;}
-      .tl-paths{grid-template-columns:1fr;}
+      .tl-paths{grid-template-columns:1fr; gap:16px;}
     }
 
     @media (prefers-reduced-motion:reduce){
-      .tl-step,.tl-fork,.tl-path,.tl-cta{transition:none;}
-      .tl-fork-svg path,.tl-merge-svg path{transition:none; stroke-dashoffset:0; stroke:var(--tl-brand);}
-      .tl-cta-blob,.tl-cta-pulse,.tl-node::after,.tl-node{animation:none;}
+      .tl-slide{transition:none;}
+      .tl-cta-blob,.tl-cta-pulse,.tl-slide-icon::after,.tl-slide-icon.is-popping,.tl-fork-label{animation:none;}
+      .tl-fork-svg path,.tl-merge-svg path{animation:none; stroke-dashoffset:0; stroke:var(--tl-brand);}
+      .tl-bar > i{transition:none;}
+      .tl-prog-seg.is-active .tl-prog-fill{animation:none; right:0;}
+      .tl-slide-stub.is-growing-fast,.tl-slide-stub.is-growing-slow{animation:none; height:var(--tl-stub-h,28px);}
     }
   </style>
 
   <!-- Intro -->
   <div class="tl-intro">
-    <span class="tl-eyebrow">Onboarding · Episode 1</span>
+    <span class="tl-eyebrow">Onboarding &middot; Episode 1</span>
     <h2 class="tl-title">Bring your brand to life</h2>
-    <p class="tl-sub">A simple, structured, fully-supported journey from brand upload to your first campaign — scroll to see how it works.</p>
+    <p class="tl-sub">A simple, structured, fully-supported journey from brand upload to your first campaign.</p>
   </div>
 
-  <!-- Timeline -->
-  <div class="tl-wrap" id="tlWrap">
-    <div class="tl-rail" id="tlRail"></div>
+  <!-- Carousel -->
+  <div class="tl-carousel" id="tlCarousel">
+    <div class="tl-stage-panel">
+      <div class="tl-stage" id="tlStage">
 
-    <!-- Step 1 -->
-    <div class="tl-step" data-step>
-      <div class="tl-card">
-        <div class="tl-step-num">Step 01</div>
-        <h3 class="tl-step-title">Welcome to Swift</h3>
-        <p class="tl-step-desc">Log in and meet your onboarding space — everything you need to launch your first email is in one place.</p>
-        <div class="tl-mock">
-          <div class="tl-mock-row"><span class="tl-dot"></span><span>Account created</span></div>
-          <div class="tl-mock-row"><span class="tl-dot" style="background:var(--tl-success)"></span><span>Onboarding checklist ready</span></div>
-        </div>
-      </div>
-      <div class="tl-node" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l2 2 4-4"/><path d="M13 6h8M13 12h8M13 18h8"/></svg>
-      </div>
-    </div>
-
-    <!-- Step 2 -->
-    <div class="tl-step" data-step data-upload-step>
-      <div class="tl-card">
-        <div class="tl-step-num">Step 02</div>
-        <h3 class="tl-step-title">Upload your brand</h3>
-        <p class="tl-step-desc">Drop in your logo, colours and fonts. Swift extracts your brand kit automatically — no design skills required.</p>
-        <div class="tl-mock">
-          <div class="tl-mock-row">
-            <span class="tl-swatch" style="background:#21cdec"></span>
-            <span class="tl-swatch" style="background:#20272c"></span>
-            <span class="tl-swatch" style="background:#ec2176"></span>
-            <span style="margin-left:auto;">brand-guidelines.pdf</span>
+      <!-- Step 1 -->
+      <div class="tl-slide" data-slide>
+        <div class="tl-slide-stub tl-slide-stub--top" aria-hidden="true"></div>
+        <div class="tl-card">
+          <div class="tl-step-num">Step 01</div>
+          <h3 class="tl-step-title">Welcome to Swift</h3>
+          <p class="tl-step-desc">Log in and meet your onboarding space &mdash; everything you need to launch your first email is in one place.</p>
+          <div class="tl-mock">
+            <div class="tl-mock-row"><span class="tl-dot"></span><span>Account created</span></div>
+            <div class="tl-mock-row"><span class="tl-dot" style="background:var(--tl-success)"></span><span>Onboarding checklist ready</span></div>
           </div>
-          <div class="tl-mock-row"><div class="tl-bar"><i data-upload-fill></i></div><span style="min-width:32px; text-align:right;" data-upload-label>0%</span></div>
+        </div>
+        <div class="tl-slide-stub tl-slide-stub--bottom" aria-hidden="true"></div>
+        <div class="tl-slide-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12l2 2 4-4"/><path d="M13 6h8M13 12h8M13 18h8"/></svg>
+        </div>
+        <div class="tl-slide-stub tl-slide-stub--trail" aria-hidden="true"></div>
+      </div>
+
+      <!-- Step 2 -->
+      <div class="tl-slide" data-slide data-upload-step>
+        <div class="tl-slide-stub tl-slide-stub--top" aria-hidden="true"></div>
+        <div class="tl-card">
+          <div class="tl-step-num">Step 02</div>
+          <h3 class="tl-step-title">Upload your brand</h3>
+          <p class="tl-step-desc">Drop in your logo, colours and fonts. Swift extracts your brand kit automatically &mdash; no design skills required.</p>
+          <div class="tl-mock">
+            <div class="tl-mock-row">
+              <span class="tl-swatch" style="background:#21cdec"></span>
+              <span class="tl-swatch" style="background:#20272c"></span>
+              <span class="tl-swatch" style="background:#ec2176"></span>
+              <span style="margin-left:auto;">brand-guidelines.pdf</span>
+            </div>
+            <div class="tl-mock-row"><div class="tl-bar"><i data-upload-fill></i></div><span style="min-width:32px; text-align:right;" data-upload-label>0%</span></div>
+          </div>
+        </div>
+        <div class="tl-slide-stub tl-slide-stub--bottom" aria-hidden="true"></div>
+        <div class="tl-slide-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 21h14"/></svg>
+        </div>
+        <div class="tl-slide-stub tl-slide-stub--trail" aria-hidden="true"></div>
+      </div>
+
+      <!-- Fork -->
+      <div class="tl-slide" data-slide data-fork>
+        <div class="tl-slide-stub tl-slide-stub--top" aria-hidden="true"></div>
+        <div class="tl-fork-label">Choose your path</div>
+        <svg class="tl-fork-svg" viewBox="0 0 800 60" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M400,0 C400,30 200,30 200,60"/>
+          <path d="M400,0 C400,30 600,30 600,60"/>
+        </svg>
+        <div class="tl-paths">
+          <div class="tl-path">
+            <span class="tl-path-tag">Path A</span>
+            <h4>Designer Assisted</h4>
+            <p>Our team crafts a custom template using your brand kit &mdash; perfect for premium, first-impression campaigns.</p>
+            <ul>
+              <li>Briefing call with a Swift designer</li>
+              <li>Bespoke template + revisions</li>
+              <li>Delivered ready-to-send</li>
+            </ul>
+          </div>
+          <div class="tl-path alt">
+            <span class="tl-path-tag">Path B</span>
+            <h4>Theme Manager</h4>
+            <p>Pick a ready-made theme and Swift auto-applies your brand &mdash; launch your first campaign in minutes.</p>
+            <ul>
+              <li>Choose from curated themes</li>
+              <li>Auto-brand application</li>
+              <li>Instant preview + go live</li>
+            </ul>
+          </div>
+        </div>
+        <svg class="tl-merge-svg" viewBox="0 0 800 80" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M200,0 C200,40 400,40 400,80"/>
+          <path d="M600,0 C600,40 400,40 400,80"/>
+        </svg>
+      </div>
+
+      <!-- Step 3 -->
+      <div class="tl-slide" data-slide>
+        <div class="tl-slide-stub tl-slide-stub--top" aria-hidden="true"></div>
+        <div class="tl-card">
+          <div class="tl-step-num">Step 03</div>
+          <h3 class="tl-step-title">Your first email, ready</h3>
+          <p class="tl-step-desc">Both paths land you at the same place: a fully branded, on-tone email that feels unmistakably yours.</p>
+          <div class="tl-mock">
+            <div class="tl-mock-row"><span class="tl-dot" style="background:var(--tl-success)"></span><strong style="color:var(--tl-ink)">Preview approved</strong></div>
+            <div class="tl-mock-row"><span style="color:var(--tl-muted)">Subject: Welcome to your brand</span></div>
+          </div>
+        </div>
+        <div class="tl-slide-stub tl-slide-stub--bottom" aria-hidden="true"></div>
+        <div class="tl-slide-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+        </div>
+        <div class="tl-slide-stub tl-slide-stub--trail" aria-hidden="true"></div>
+      </div>
+
+      <!-- Step 4 -->
+      <div class="tl-slide" data-slide data-success>
+        <div class="tl-slide-stub tl-slide-stub--top" aria-hidden="true"></div>
+        <div class="tl-card">
+          <div class="tl-step-num" style="color:var(--tl-magenta)">Step 04</div>
+          <h3 class="tl-step-title">Launch with confidence</h3>
+          <p class="tl-step-desc">Send your first campaign, backed by Swift's team, best-practice deliverability and full support.</p>
+          <div class="tl-mock">
+            <div class="tl-mock-row"><span class="tl-dot" style="background:var(--tl-magenta)"></span><strong style="color:var(--tl-ink)">Ready to send</strong></div>
+            <div class="tl-mock-row"><span>Deliverability configured &middot; Support on standby</span></div>
+          </div>
+        </div>
+        <div class="tl-slide-stub tl-slide-stub--bottom" aria-hidden="true"></div>
+        <div class="tl-slide-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>
         </div>
       </div>
-      <div class="tl-node" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 21h14"/></svg>
+
+      <!-- CTA: the carousel's final frame. Not a step in the journey
+           (no stub, no icon, no progress-bar segment) - its content
+           fills the whole stage rather than sitting in it as a card. -->
+      <div class="tl-slide" data-slide data-cta>
+        <div class="tl-cta-card">
+          <div class="tl-cta-ambient" aria-hidden="true">
+            <span class="tl-cta-blob tl-cta-blob--1"></span>
+            <span class="tl-cta-blob tl-cta-blob--2"></span>
+            <span class="tl-cta-blob tl-cta-blob--3"></span>
+          </div>
+          <h2 class="tl-cta-title">Ready to see Swift in action?</h2>
+          <p class="tl-cta-sub">Book a personalised demonstration and discover how Swift can be tailored to your organisation's communication and engagement requirements.</p>
+          <div class="tl-cta-actions">
+            <span class="tl-cta-btn-wrap">
+              <span class="tl-cta-pulse" aria-hidden="true"></span>
+              <a class="tl-cta-btn tl-cta-btn--primary" href="https://swiftdigital.com.au/book-a-demo/">
+                Book a Demo
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </a>
+            </span>
+          </div>
+        </div>
       </div>
+
     </div>
-
-    <!-- FORK -->
-    <div class="tl-fork" data-fork>
-      <div class="tl-fork-label">Choose your path</div>
-
-      <svg class="tl-fork-svg" viewBox="0 0 800 60" preserveAspectRatio="none" aria-hidden="true">
-        <!-- diverge from center-top to two bottom points -->
-        <path d="M400,0 C400,30 200,30 200,60"/>
-        <path d="M400,0 C400,30 600,30 600,60"/>
-      </svg>
-
-      <div class="tl-paths">
-        <div class="tl-path">
-          <span class="tl-path-tag">Path A</span>
-          <h4>Designer Assisted</h4>
-          <p>Our team crafts a custom template using your brand kit — perfect for premium, first-impression campaigns.</p>
-          <ul>
-            <li>Briefing call with a Swift designer</li>
-            <li>Bespoke template + revisions</li>
-            <li>Delivered ready-to-send</li>
-          </ul>
-        </div>
-        <div class="tl-path alt">
-          <span class="tl-path-tag">Path B</span>
-          <h4>Theme Manager</h4>
-          <p>Pick a ready-made theme and Swift auto-applies your brand — launch your first campaign in minutes.</p>
-          <ul>
-            <li>Choose from curated themes</li>
-            <li>Auto-brand application</li>
-            <li>Instant preview + go live</li>
-          </ul>
-        </div>
-      </div>
-
-      <svg class="tl-merge-svg" viewBox="0 0 800 80" preserveAspectRatio="none" aria-hidden="true">
-        <!-- converge from two top points to center-bottom -->
-        <path d="M200,0 C200,40 400,40 400,80"/>
-        <path d="M600,0 C600,40 400,40 400,80"/>
-      </svg>
-    </div>
-
-    <!-- Step 3 -->
-    <div class="tl-step" data-step>
-      <div class="tl-card">
-        <div class="tl-step-num">Step 03</div>
-        <h3 class="tl-step-title">Your first email, ready</h3>
-        <p class="tl-step-desc">Both paths land you at the same place: a fully branded, on-tone email that feels unmistakably yours.</p>
-        <div class="tl-mock">
-          <div class="tl-mock-row"><span class="tl-dot" style="background:var(--tl-success)"></span><strong style="color:var(--tl-ink)">Preview approved</strong></div>
-          <div class="tl-mock-row"><span style="color:var(--tl-muted)">Subject: Welcome to your brand</span></div>
-        </div>
-      </div>
-      <div class="tl-node" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
-      </div>
-    </div>
-
-    <!-- Step 4 -->
-    <div class="tl-step" data-step data-success>
-      <div class="tl-card">
-        <div class="tl-step-num" style="color:var(--tl-magenta)">Step 04</div>
-        <h3 class="tl-step-title">Launch with confidence</h3>
-        <p class="tl-step-desc">Send your first campaign, backed by Swift's team, best-practice deliverability and full support.</p>
-        <div class="tl-mock">
-          <div class="tl-mock-row"><span class="tl-dot" style="background:var(--tl-magenta)"></span><strong style="color:var(--tl-ink)">Ready to send</strong></div>
-          <div class="tl-mock-row"><span>Deliverability configured · Support on standby</span></div>
-        </div>
-      </div>
-      <div class="tl-node" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>
-      </div>
-    </div>
-  </div>
-
-  <!-- CTA -->
-  <div class="tl-cta">
-    <div class="tl-cta-card">
-      <div class="tl-cta-ambient" aria-hidden="true">
-        <span class="tl-cta-blob tl-cta-blob--1"></span>
-        <span class="tl-cta-blob tl-cta-blob--2"></span>
-        <span class="tl-cta-blob tl-cta-blob--3"></span>
-      </div>
-      <h2 class="tl-cta-title">Ready to see Swift in action?</h2>
-      <p class="tl-cta-sub">Book a personalised demonstration and discover how Swift can be tailored to your organisation's communication and engagement requirements.</p>
-      <div class="tl-cta-actions">
-        <span class="tl-cta-btn-wrap">
-          <span class="tl-cta-pulse" aria-hidden="true"></span>
-          <a class="tl-cta-btn tl-cta-btn--primary" href="https://swiftdigital.com.au/book-a-demo/">
-            Book a Demo
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </a>
-        </span>
-      </div>
+      <div class="tl-prog" id="tlProg" aria-hidden="true"></div>
     </div>
   </div>
 
@@ -548,108 +606,205 @@
   (function(){
     var root = document.getElementById('swiftTimeline');
     if(!root) return;
-    var wrap = root.querySelector('#tlWrap');
-    var rail = root.querySelector('#tlRail');
-    var steps = root.querySelectorAll('[data-step], [data-fork]');
 
-    // Reveal on scroll. Each element fills exactly once, exactly when
-    // its own center-band crossing fires — no retroactive "mark
-    // everything before this as done" logic, since that was the other
-    // source of nodes ending up filled before you'd actually scrolled
-    // to them.
-    var io = new IntersectionObserver(function(entries){
-      entries.forEach(function(e){
-        // Reversible both ways: leaving the trigger band un-reveals a
-        // card exactly like entering it revealed it, whether you
-        // scrolled past it going down or back up past it going up.
-        e.target.classList.toggle('is-in', e.isIntersecting);
-        if(e.target.hasAttribute('data-success')){
-          e.target.classList.toggle('is-success', e.isIntersecting);
-        }
-        if(e.target === ctaEl){
-          rail.classList.toggle('is-hidden', e.isIntersecting);
-        }
+    /* ---------- Carousel ---------- */
+    var carousel = root.querySelector('#tlCarousel');
+    var stagePanel = root.querySelector('.tl-stage-panel');
+    var stage = root.querySelector('#tlStage');
+    var progWrap = root.querySelector('#tlProg');
+    var slides = Array.prototype.slice.call(stage.querySelectorAll('.tl-slide'));
+    if(!slides.length) return;
+
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var AUTOPLAY_MS = 4500;
+
+    // One segment per slide, including the CTA - it gets its own tab
+    // like every step, just coloured pink to stand out as the finish.
+    // Segments are buttons so a visitor can jump straight to a step,
+    // not just watch the autoplay readout passively.
+    var progSegs = slides.map(function(slide, n){
+      var seg = document.createElement('button');
+      seg.type = 'button';
+      seg.className = 'tl-prog-seg';
+      if(slide.hasAttribute('data-cta')) seg.setAttribute('data-pink', '');
+      var titleEl = slide.querySelector('.tl-step-title, .tl-fork-label, .tl-cta-title');
+      seg.setAttribute('aria-label', 'Go to ' + (titleEl ? titleEl.textContent : 'step ' + (n + 1)));
+      var fill = document.createElement('div');
+      fill.className = 'tl-prog-fill';
+      seg.appendChild(fill);
+      seg.addEventListener('click', function(){
+        // Clicking focuses the button, which fires focusin -> pause()
+        // just before this handler runs. Clear is-paused before
+        // activate() (re)starts the stub/fill animations, otherwise
+        // they get class-toggled while frozen and never grow.
+        carousel.classList.remove('is-paused');
+        activate(n);
+        scheduleAdvance(AUTOPLAY_MS);
       });
-    // A thin trigger band around the viewport's vertical center, instead
-    // of "35% visible anywhere in the top 90% of the screen" — that
-    // wider zone let several steps register as intersecting almost at
-    // once (or even on first paint on a tall viewport), which is why
-    // nodes were showing filled regardless of actual scroll position.
-    }, {threshold:0, rootMargin:'-45% 0px -45% 0px'});
-    steps.forEach(function(s){ io.observe(s); });
+      progWrap.appendChild(seg);
+      return seg;
+    });
 
-    // The finishing CTA gets the same reveal treatment (it toggles
-    // is-in like everything else) but isn't part of the rail/steps
-    // list, so it's observed separately.
-    var ctaEl = root.querySelector('.tl-cta');
-    if(ctaEl) io.observe(ctaEl);
+    var uploadSlide = stage.querySelector('[data-upload-step]');
+    var uploadFill = uploadSlide && uploadSlide.querySelector('[data-upload-fill]');
+    var uploadLabel = uploadSlide && uploadSlide.querySelector('[data-upload-label]');
 
-    // Upload mock: bar + label fill from 0 to 100% tracking scroll
-    // position through that specific card, rather than jumping to a
-    // fixed value the instant the card appears.
-    var uploadFill = root.querySelector('[data-upload-fill]');
-    var uploadLabel = root.querySelector('[data-upload-label]');
-    var uploadCard = root.querySelector('[data-upload-step] .tl-card');
-
-    function updateUploadBar(){
-      if(!uploadFill || !uploadCard) return;
-      var vh = window.innerHeight || document.documentElement.clientHeight;
-      var rect = uploadCard.getBoundingClientRect();
-      var startY = vh;        // card top just entering from the bottom = 0%
-      var endY = vh * 0.25;   // card has scrolled most of the way up = 100%
-      var progress = (startY - rect.top) / (startY - endY);
-      progress = Math.max(0, Math.min(1, progress));
-      var pct = Math.round(progress * 100);
-      uploadFill.style.width = pct + '%';
-      if(uploadLabel) uploadLabel.textContent = pct + '%';
+    function resetUploadBar(){
+      if(!uploadFill) return;
+      uploadFill.style.transition = 'none';
+      uploadFill.style.width = '0%';
+      if(uploadLabel) uploadLabel.textContent = '0%';
+      // Force the reset to land before any later transition is
+      // re-enabled, otherwise the 0% jump would itself animate.
+      void uploadFill.offsetWidth;
+      uploadFill.style.transition = '';
     }
 
-    // Fill the vertical rail based on scroll position within wrap
-    // Tie 0%/100% to the first and last node's actual position rather
-    // than the wrap's full padded height — matching against the wrap's
-    // bottom edge required scrolling further than the page allows,
-    // which is why the line used to stall short of the final step.
-    // Where the cyan-to-pink handoff sits, as a % of the rail's fixed
-    // pixel track height (--tl-track-h) — the same frame the gradient
-    // is now painted against, so the handoff stays pinned to Step 04's
-    // actual card-bottom position on the page instead of drifting.
-    var successCard = wrap.querySelector('[data-success] .tl-card');
-    function updatePinkZone(wrapRect, trackH){
-      if(!successCard || !trackH) return;
-      var cardBottom = successCard.getBoundingClientRect().bottom - wrapRect.top;
-      var pinkStartPct = Math.min(100, Math.max(0, (cardBottom / trackH) * 100));
-      var pinkEndPct = Math.min(100, pinkStartPct + 2);
-      rail.style.setProperty('--tl-pink-start', pinkStartPct + '%');
-      rail.style.setProperty('--tl-pink-end', pinkEndPct + '%');
+    function playUploadBar(){
+      if(!uploadFill) return;
+      resetUploadBar();
+      requestAnimationFrame(function(){
+        uploadFill.style.width = '100%';
+      });
+      if(!uploadLabel) return;
+      var duration = reduced ? 0 : 1400;
+      var start = null;
+      function tick(ts){
+        if(start === null) start = ts;
+        var progress = duration ? Math.min(1, (ts - start) / duration) : 1;
+        uploadLabel.textContent = Math.round(progress * 100) + '%';
+        if(progress < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
     }
 
-    function onScroll(){
-      var nodes = wrap.querySelectorAll('.tl-node');
-      if(!nodes.length) return;
-      var wrapRect = wrap.getBoundingClientRect();
-      var vh = window.innerHeight || document.documentElement.clientHeight;
-      var lastNodeRect = nodes[nodes.length-1].getBoundingClientRect();
-      var firstTop = nodes[0].getBoundingClientRect().top - wrapRect.top;
-      var lastTop = lastNodeRect.top - wrapRect.top;
-      var total = Math.max(1, lastTop - firstTop);
-      // Lead the fill in a bit early rather than making it wait for
-      // node 1 to reach dead center — that felt like a beat of dead
-      // scrolling before any cyan showed up.
-      var fillLeadPx = 120;
-      var scrolled = Math.min(Math.max((vh*0.5 - wrapRect.top) - firstTop + fillLeadPx, 0), total);
-      var pct = (scrolled / total) * 100;
-      rail.style.setProperty('--tl-fill', pct + '%');
-      // Rail track itself ends at the last node's center, not the
-      // wrap's padded bottom, so nothing dangles unfilled past step 4.
-      var trackH = lastTop + lastNodeRect.height / 2;
-      rail.style.height = trackH + 'px';
-      rail.style.setProperty('--tl-track-h', trackH + 'px');
-      updatePinkZone(wrapRect, trackH);
-      updateUploadBar();
+    var idx = -1;
+
+    // Batches several remove-class/reflow/add-class restarts into a
+    // single forced reflow instead of one per element, so switching
+    // slides doesn't force half a dozen separate synchronous layouts
+    // back to back (each of which can show up as jank on slower
+    // machines).
+    function restartAnimations(entries){
+      entries.forEach(function(e){ e[0].classList.remove(e[1]); });
+      void stage.offsetWidth;
+      entries.forEach(function(e){ e[0].classList.add(e[1]); });
     }
-    onScroll();
-    window.addEventListener('scroll', onScroll, {passive:true});
-    window.addEventListener('resize', onScroll);
+
+    // Measures how far the top stub must grow to reach the stage's
+    // top edge, and where/how far the trail stub must grow to reach
+    // the stage's bottom edge - using offsetTop/offsetHeight (layout
+    // geometry) rather than getBoundingClientRect, so the numbers
+    // aren't thrown off by the slide's own enter transform/opacity
+    // transition still being mid-flight when this runs.
+    function layoutStubs(slide){
+      var card = slide.querySelector('.tl-card');
+      var topStub = slide.querySelector('.tl-slide-stub--top');
+      if(card && topStub){
+        // Extend up past the slide's own top edge by the stage
+        // panel's padding, so the line starts at the literal top of
+        // the stage rather than stopping at the padding gap.
+        var padTop = stagePanel ? parseFloat(getComputedStyle(stagePanel).paddingTop) || 0 : 0;
+        topStub.style.top = -padTop + 'px';
+        topStub.style.setProperty('--tl-stub-h', Math.max(0, padTop + card.offsetTop) + 'px');
+      }
+      var icon = slide.querySelector('.tl-slide-icon');
+      var trailStub = slide.querySelector('.tl-slide-stub--trail');
+      if(icon && trailStub){
+        var trailTop = icon.offsetTop + icon.offsetHeight;
+        trailStub.style.top = trailTop + 'px';
+        trailStub.style.setProperty('--tl-stub-h', Math.max(0, slide.offsetHeight - trailTop) + 'px');
+      }
+    }
+
+    function activate(i){
+      idx = (i + slides.length) % slides.length;
+      var activeSlide = slides[idx];
+
+      slides.forEach(function(slide, n){
+        var isActive = n === idx;
+        slide.classList.toggle('is-active', isActive);
+        slide.setAttribute('aria-hidden', isActive ? 'false' : 'true');
+      });
+
+      progSegs.forEach(function(seg, n){
+        if(!seg) return;
+        seg.classList.toggle('is-complete', n < idx);
+        seg.classList.remove('is-active');
+      });
+
+      // Re-trigger this slide's own line growth + delayed node pop
+      // every time it comes around, not just the first time - batched
+      // into one restart pass (see restartAnimations) instead of a
+      // separate forced reflow per element.
+      layoutStubs(activeSlide);
+      var topStub = activeSlide.querySelector('.tl-slide-stub--top');
+      var bottomStub = activeSlide.querySelector('.tl-slide-stub--bottom');
+      var trailStub = activeSlide.querySelector('.tl-slide-stub--trail');
+      var icon = activeSlide.querySelector('.tl-slide-icon');
+
+      var restarts = [[activeSlide, 'is-active']];
+      if(progSegs[idx]) restarts.push([progSegs[idx], 'is-active']);
+      if(topStub) restarts.push([topStub, 'is-growing-fast']);
+      if(bottomStub) restarts.push([bottomStub, 'is-growing-fast']);
+      if(trailStub) restarts.push([trailStub, 'is-growing-slow']);
+      if(icon) restarts.push([icon, 'is-popping']);
+      restartAnimations(restarts);
+
+      if(activeSlide === uploadSlide){
+        playUploadBar();
+      } else if(uploadFill){
+        resetUploadBar();
+      }
+    }
+
+    var timer = null, slideStart = 0, remaining = AUTOPLAY_MS;
+
+    function clearTimer(){
+      if(timer){ clearTimeout(timer); timer = null; }
+    }
+
+    function scheduleAdvance(ms){
+      clearTimer();
+      slideStart = Date.now();
+      remaining = ms;
+      timer = setTimeout(function(){
+        activate(idx + 1);
+        scheduleAdvance(AUTOPLAY_MS);
+      }, ms);
+    }
+
+    function pause(){
+      if(!timer) return;
+      remaining = Math.max(50, remaining - (Date.now() - slideStart));
+      clearTimer();
+      carousel.classList.add('is-paused');
+    }
+
+    function resume(){
+      if(timer) return;
+      carousel.classList.remove('is-paused');
+      scheduleAdvance(remaining);
+    }
+
+    carousel.addEventListener('mouseenter', pause);
+    carousel.addEventListener('mouseleave', resume);
+    carousel.addEventListener('focusin', pause);
+    carousel.addEventListener('focusout', resume);
+    document.addEventListener('visibilitychange', function(){
+      if(document.hidden) pause(); else resume();
+    });
+
+    // Keep the active slide's stub lengths accurate if the layout
+    // reflows (viewport resize, text wrapping changing card height).
+    var resizeTimer = null;
+    window.addEventListener('resize', function(){
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function(){ layoutStubs(slides[idx]); }, 100);
+    });
+
+    activate(0);
+    scheduleAdvance(AUTOPLAY_MS);
   })();
   </script>
 </div>
